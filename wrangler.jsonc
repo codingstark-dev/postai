@@ -1,0 +1,7 @@
+{
+  "name": "postai",
+  "account_id": "36f26058cf6eaac3dd8070e7566a2cf7",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." },
+  "routes": [{ "pattern": "postai.oss.codes", "custom_domain": true }]
+}

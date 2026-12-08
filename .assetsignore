@@ -1,0 +1,11 @@
+launch
+.git
+.vercel
+.wrangler
+__pycache__
+.DS_Store
+node_modules
+wrangler.jsonc
+.gitignore
+.vercelignore
+.assetsignore
