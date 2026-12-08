@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models in a Post</title>
+<style>
+  :root { color-scheme: dark; --bg: #000; --fg: #e7e9ea; --dim: #71767b; --line: #2f3336; --acc: #1d9bf0; --card: #16181c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 56px; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .tabs button, .file { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px;
+                        font: inherit; font-size: 14px; cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--fg); color: #000; border-color: var(--fg); font-weight: 700; }
+  .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .file:focus-within { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .post { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; }
+  .who { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; margin-bottom: 6px; }
+  .who b { font-weight: 700; } .who span { color: var(--dim); }
+  .badge { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--dim); }
+  .badge.fits { color: #00ba7c; border-color: #00ba7c55; }
+  textarea { width: 100%; height: 7.5em; background: transparent; color: var(--fg); border: 0; resize: vertical;
+             font: inherit; font-size: 14px; word-break: break-all; padding: 0; outline: none; }
+  .meta { color: var(--dim); font-size: 13px; margin-top: 6px; }
+  .err { color: #f4212e; }
+  .stage { margin-top: 20px; }
+  .play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  canvas.pad { width: 100%; aspect-ratio: 1; background: #000; border: 1px solid var(--line); border-radius: 16px; touch-action: none; cursor: crosshair; display: block; }
+  .guess { font-size: 64px; font-weight: 800; line-height: 1; min-height: 64px; }
+  .bars { display: grid; gap: 3px; margin-top: 10px; }
+  .bar { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: center; font-size: 13px; color: var(--dim); }
+  .bar i { display: block; height: 8px; border-radius: 4px; background: var(--line); transition: width .12s; }
+  .bar.top i { background: var(--acc); } .bar.top { color: var(--fg); }
+  .btn { background: var(--fg); color: #000; border: 0; border-radius: 999px; padding: 8px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .row label { color: var(--dim); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+  .names { display: flex; flex-wrap: wrap; gap: 8px; }
+  .names span { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 17px; }
+  .score { background: #fff; border-radius: 12px; padding: 8px; color: #000; min-height: 60px; }
+  pre { white-space: pre-wrap; word-break: break-all; color: var(--dim); font-size: 12px; background: var(--card); border-radius: 10px; padding: 10px; margin-top: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .grid canvas { width: 100%; aspect-ratio: 1; border-radius: 10px; background: #fff; display: block; }
+  .pick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pick button { font-size: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px; cursor: pointer; }
+  .pick button[aria-pressed="true"] { border-color: var(--acc); background: #1d9bf022; }
+  .how { color: var(--dim); font-size: 14px; margin-top: 28px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .how b { color: var(--fg); font-weight: 600; }
+  .how code { color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Models that live in a post.</h1>
+  <p class="sub">Each model below is plain text: one header line, one line of labels, then weights written as letters (up to 6 weights per letter). Paste one, open a <code>.txt</code>, or edit a letter and watch the model change. Everything runs in your browser.</p>
+
+  <div class="tabs" role="group" aria-label="Example models">
+    <button data-m="digits">✍️ Digits</button>
+    <button data-m="doodles">🐱 Doodles</button>
+    <button data-m="names">🔤 Names</button>
+    <button data-m="tunes">🎵 Tunes</button>
+    <button data-m="doodlegen">🎨 Doodle maker</button>
+    <label class="file">📄 Open .txt<input type="file" id="file" accept=".txt,text/plain"></label>
+    <a class="file" href="./train.html" style="text-decoration:none">🛠 Train your own</a>
+  </div>
+
+  <div class="post">
+    <div class="who"><b id="kind">model</b><span id="size"></span><span class="badge" id="badge"></span></div>
+    <label for="w" style="position:absolute;left:-9999px">Model text</label>
+    <textarea id="w" spellcheck="false" autocomplete="off"></textarea>
+    <div class="meta" id="status">loading…</div>
+  </div>
+
+  <section class="stage" id="stage" aria-live="polite"></section>
+
+  <p class="how"><b>The format.</b> Line 1 says what the model is (<code>cnn</code> classifier, <code>lm</code> text generator, <code>gen</code> image generator) and its sizes and scales. Line 2 holds the class labels or the character vocabulary. Line 3 is the weights: X counts any letter below U+1100 as one character, and 729 of them survive Unicode normalization, so each letter carries 6 trits (3⁶ = 729). Classifiers spend one trit per weight (−1, 0, +1); generators spend three (27 levels), which scores better on unseen text at the same length. The two classifiers fit in a single 280-character post and get 98.1% on handwritten digits and 90.2% on ten kinds of doodle; the generators need a long post.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.4/abcjs-basic-min.js" integrity="sha384-sk+P5M5THZ2+cNNE7wQUEAwkU+812jPeru2bG637mOeCRxiCbs2hD05PdpeqFhjh" crossorigin="anonymous"></script>
+<script type="module">
+import { parse, classify, deskew, sample, generate, gaussian, postLength } from './runtime.js';
+
+const $ = id => document.getElementById(id);
+const ta = $('w'), stage = $('stage');
+const KIND = { cnn: 'Classifier', lm: 'Generator', gen: 'Image generator' };
+let model = null, mountedKey = '';
+
+// ---------- loading ----------
+async function loadExample(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === name));
+  try {
+    // ?m=custom: a model handed over from train.html
+    ta.value = name === 'custom' ? (localStorage.getItem('postai:custom') || '')
+                                 : (await (await fetch(`./models/${name}.txt`)).text()).trim();
+  } catch { $('status').textContent = `could not load the ${name} model`; return; }
+  history.replaceState(null, '', `?m=${name}`);
+  reload();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => loadExample(b.dataset.m));
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', false));
+  ta.value = (await f.text()).trim(); reload(); e.target.value = '';
+};
+let t; ta.addEventListener('input', () => { clearTimeout(t); t = setTimeout(reload, 200); });
+
+function reload() {
+  const len = postLength(ta.value);
+  try { model = parse(ta.value); }
+  catch (e) { model = null; $('status').textContent = e.message; $('status').className = 'meta err'; return; }
+  const weights = Object.values(model).flat().filter(v => v instanceof Int8Array).reduce((a, v) => a + v.length, 0);
+  const what = model.kind === 'lm' ? (model.fmt === 'abc' ? 'Tune generator' : 'Text generator') : KIND[model.kind];
+  $('kind').textContent = what;
+  $('size').textContent = `· ${weights.toLocaleString()} weights · ${len.toLocaleString()} characters`;
+  $('badge').textContent = len <= 280 ? 'fits in one post' : len <= 25000 ? 'long post' : 'too long for X';
+  $('badge').className = 'badge' + (len <= 280 ? ' fits' : '');
+  $('status').textContent = 'valid model · edit any letter to change a weight'; $('status').className = 'meta';
+  const key = `${model.kind}|${model.fmt || ''}|${(model.labels || model.vocab).join('')}`;
+  if (key !== mountedKey) { mountedKey = key; ({ cnn: mountCnn, lm: mountLm, gen: mountGen })[model.kind](); }
+  else refresh();
+}
+let refresh = () => {};
+
+// ---------- classifier ----------
+let ink = null;   // keep the drawing across weight edits
+function mountCnn() {
+  stage.innerHTML = `<div class="play"><div><canvas class="pad" id="pad" width="280" height="280" aria-label="Drawing pad"></canvas>
+    <div class="row" style="margin-top:10px"><button class="btn" id="clear">Clear</button></div></div>
+    <div><div class="guess" id="guess"></div><div class="bars" id="bars"></div></div></div>`;
+  const pad = $('pad'), ctx = pad.getContext('2d', { willReadFrequently: true });
+  $('bars').innerHTML = model.labels.map(l => `<div class="bar"><span>${l}</span><i></i></div>`).join('');
+  const reset = () => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 280, 280); ink = null; run(); };
+  if (ink) ctx.putImageData(ink, 0, 0); else reset();
+  let last = null;
+  const at = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.left) * 280 / r.width, (e.clientY - r.top) * 280 / r.height]; };
+  pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); last = at(e); stroke(last); };
+  pad.onpointermove = e => { if (last) stroke(at(e)); };
+  pad.onpointerup = pad.onpointercancel = () => { last = null; };
+  $('clear').onclick = reset;
+  function stroke(p) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = model.centre === 'box' ? 16 : 22; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p;
+    ink = ctx.getImageData(0, 0, 280, 280); run();
+  }
+  function run() {
+    const x = ink && toInput(pad, ctx, model.box, model.centre, model.opts.includes('d')), bars = [...$('bars').children];
+    if (!x) { $('guess').textContent = ''; bars.forEach(b => { b.querySelector('i').style.width = '0%'; b.classList.remove('top'); }); return; }
+    const l = classify(model, x), mx = Math.max(...l);
+    // No scales are stored for classifiers (argmax ignores them), so normalise logits before softmax.
+    const sd = Math.sqrt(l.reduce((a, v) => a + v * v, 0) / l.length) || 1;
+    const e = l.map(v => Math.exp(4 * (v - mx) / sd)), z = e.reduce((a, b) => a + b);
+    $('guess').textContent = model.labels[l.indexOf(mx)];
+    bars.forEach((b, i) => { b.querySelector('i').style.width = `${Math.round(100 * e[i] / z)}%`; b.classList.toggle('top', l[i] === mx); });
+  }
+  refresh = run;
+}
+
+// Crop to the ink, fit the longest side to `box` px, centre in 28x28 (by mass or by box), optionally deskew.
+function toInput(pad, ctx, box, centre, straighten) {
+  const src = ctx.getImageData(0, 0, 280, 280).data;
+  let x0 = 280, y0 = 280, x1 = -1, y1 = -1;
+  for (let y = 0; y < 280; y++) for (let x = 0; x < 280; x++)
+    if (src[(y * 280 + x) * 4] > 30) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return null;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, s = box / Math.max(w, h);
+  const c = new OffscreenCanvas(28, 28), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high'; g.drawImage(pad, x0, y0, w, h, 0, 0, w * s, h * s);
+  let dx = (28 - w * s) / 2, dy = (28 - h * s) / 2;
+  if (centre === 'mass') {
+    const d = g.getImageData(0, 0, 28, 28).data; let m = 0, mx = 0, my = 0;
+    for (let y = 0; y < 28; y++) for (let x = 0; x < 28; x++) { const v = d[(y * 28 + x) * 4]; m += v; mx += v * x; my += v * y; }
+    dx = 14 - mx / m; dy = 14 - my / m;
+  }
+  const out = new OffscreenCanvas(28, 28).getContext('2d', { willReadFrequently: true });
+  out.fillStyle = '#000'; out.fillRect(0, 0, 28, 28); out.drawImage(c, Math.round(dx), Math.round(dy));
+  const px = out.getImageData(0, 0, 28, 28).data, x = new Float32Array(784);
+  for (let i = 0; i < 784; i++) x[i] = px[i * 4] / 255;
+  return straighten ? deskew(x) : x;
+}
+
+// ---------- text / tune generator ----------
+function mountLm() {
+  const abc = model.fmt === 'abc';
+  stage.innerHTML = `<div class="row"><button class="btn" id="go">${abc ? 'Compose a tune' : 'Generate names'}</button>
+    ${abc ? '<button class="btn ghost" id="playb" disabled>▶ Play</button>' : ''}
+    <label>creativity <input type="range" id="temp" min="0.3" max="1.3" step="0.05" value="${abc ? 0.7 : 0.8}"></label></div>
+    <div id="out"></div>`;
+  let synth = null, visual = null;
+  function go() {
+    const temp = +$('temp').value;
+    if (!abc) {
+      $('out').innerHTML = `<div class="names">${Array.from({ length: 24 }, () => sample(model, temp, 40))
+        .filter(Boolean).map(n => `<span>${n[0].toUpperCase() + n.slice(1)}</span>`).join('')}</div>`;
+      return;
+    }
+    // A small model sometimes ends a tune after a bar or two: resample until there are 40+ notes.
+    let raw = '';
+    for (let i = 0; i < 12 && (raw.match(/[A-Ga-g]/g) || []).length < 40; i++) raw = sample(model, temp, 700);
+    const lines = raw.split('\n');
+    // A tiny model sometimes garbles header lines ("M::/L"); keep only well-formed ones, defaults fill the rest.
+    const valid = /^(M:\d+\/\d+|L:1\/\d+|K:[A-G][#b]?(m|min|maj|mix|dor)?)$/;
+    const head = []; while (lines.length && /^[A-Za-z]:/.test(lines[0])) { const h = lines.shift().trim(); if (valid.test(h)) head.push(h); }
+    if (!head.some(h => h.startsWith('M:'))) head.unshift('M:6/8');
+    if (!head.some(h => h.startsWith('L:'))) head.splice(1, 0, 'L:1/8');
+    if (!head.some(h => h.startsWith('K:'))) head.push('K:G');
+    const k = head.findIndex(h => h.startsWith('K:')); head.push(head.splice(k, 1)[0]);   // K: must be last
+    const tune = ['X:1', 'T:Written by a post', ...head, ...lines.filter(l => !/^[A-Za-z]:/.test(l))].join('\n');
+    $('out').innerHTML = `<div class="score" id="score"></div><pre>${tune.replace(/</g, '&lt;')}</pre>`;
+    if (!window.ABCJS) { $('score').textContent = 'Sheet music needs abcjs, which did not load.'; return; }
+    visual = ABCJS.renderAbc('score', tune, { responsive: 'resize' })[0];
+    if (synth) synth.stop();
+    $('playb').disabled = false; $('playb').textContent = '▶ Play';
+  }
+  if (abc) $('playb').onclick = async () => {
+    if (!ABCJS.synth.supportsAudio()) { $('playb').textContent = 'no audio'; return; }
+    if (synth) synth.stop();
+    $('playb').textContent = 'loading…';
+    try {
+      // AudioContext must be created inside the click (iOS Safari); abcjs 6.4 crashes without `options`.
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      await audioContext.resume();
+      synth = new ABCJS.synth.CreateSynth();
+      await synth.init({ audioContext, visualObj: visual, options: {} }); await synth.prime(); synth.start();
+      $('playb').textContent = '↻ Replay';
+    } catch (e) { $('playb').textContent = 'audio failed'; console.error(e); }
+  };
+  $('go').onclick = go; go();
+  refresh = go;
+}
+
+// ---------- image generator ----------
+function mountGen() {
+  let label = 0;
+  stage.innerHTML = `<div class="row"><div class="pick" id="pick">${model.labels.map((l, i) =>
+      `<button aria-pressed="${i === 0}" data-i="${i}" aria-label="draw ${l}">${l}</button>`).join('')}</div></div>
+    <div class="row"><button class="btn" id="again">Draw 8 more</button>
+    <label>variety <input type="range" id="var" min="0.2" max="1.6" step="0.1" value="0.7"></label></div>
+    <div class="grid" id="grid">${'<canvas width="28" height="28"></canvas>'.repeat(8)}</div>`;
+  $('pick').onclick = e => { const b = e.target.closest('button'); if (!b) return; label = +b.dataset.i;
+    [...$('pick').children].forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
+  function draw() {
+    const v = +$('var').value;
+    for (const cv of $('grid').children) {
+      const px = generate(model, label, Array.from({ length: model.Z }, () => v * gaussian()));
+      const g = cv.getContext('2d'), img = g.createImageData(28, 28);
+      // Display contrast only: a VAE hedges with grey, so map p through a smoothstep around 0.5.
+      px.forEach((p, i) => { const t = Math.min(1, Math.max(0, (p - 0.3) / 0.4)), c = 255 * (1 - t * t * (3 - 2 * t));
+        img.data.set([c, c, c, 255], i * 4); });
+      g.putImageData(img, 0, 0);
+    }
+  }
+  $('again').onclick = draw; $('var').oninput = draw; draw();
+  refresh = draw;
+}
+
+loadExample(new URLSearchParams(location.search).get('m') || 'digits');
+</script>
+</body>
+</html>

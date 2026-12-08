@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Train a Post Model</title>
+<style>
+  :root { color-scheme: dark; --bg: #000; --fg: #e7e9ea; --dim: #71767b; --line: #2f3336; --acc: #1d9bf0; --card: #16181c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 56px; }
+  a { color: var(--acc); }
+  h1 { font-size: 28px; line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.02em; }
+  .sub { color: var(--dim); margin: 0 0 18px; }
+  .card { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; }
+  textarea { width: 100%; background: transparent; color: var(--fg); border: 0; resize: vertical; font: inherit; font-size: 14px; padding: 0; outline: none; }
+  #data { height: 9em; } #out { height: 6em; word-break: break-all; }
+  .meta { color: var(--dim); font-size: 13px; margin-top: 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chip { background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--fg); color: #000; border-color: var(--fg); font-weight: 700; }
+  .chip small { color: inherit; opacity: .7; }
+  .file input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .file:focus-within, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .btn { background: var(--fg); color: #000; border: 0; border-radius: 999px; padding: 10px 22px; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); padding: 8px 16px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 12px 0 6px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+  .samples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-height: 34px; }
+  .samples span { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; white-space: pre-wrap; max-width: 100%; }
+  label.quiet { color: var(--dim); font-size: 13px; display: flex; gap: 8px; align-items: center; }
+</style>
+</head>
+<body>
+<main>
+  <p class="sub"><a href="./index.html">← all models</a></p>
+  <h1>Train your own post model.</h1>
+  <p class="sub">Paste text, one item per line (names, song titles, your own posts) or separate longer items with a blank line. It trains a text generator right here in your browser and gives you a model that fits in a post.</p>
+
+  <section class="card">
+    <h2>1 · Training text</h2>
+    <label for="data" style="position:absolute;left:-9999px">Training text</label>
+    <textarea id="data" spellcheck="false" placeholder="paste a few hundred lines…"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="chip" id="ex">Use 4,000 example names</button>
+      <label class="chip file">📄 Open .txt<input type="file" id="file" accept=".txt,text/plain"></label>
+    </div>
+    <div class="meta" id="dmeta">no text yet</div>
+  </section>
+
+  <section class="card">
+    <h2>2 · Where it will live</h2>
+    <div class="row" role="group" aria-label="Model size" id="sizes">
+      <button class="chip" data-s="post">One post <small>· 280 chars</small></button>
+      <button class="chip" data-s="thread" aria-pressed="true">A thread <small>· ~5 posts</small></button>
+      <button class="chip" data-s="long">Long post <small>· best quality</small></button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label class="quiet">training length <input type="range" id="steps" min="500" max="6000" step="500" value="3000"> <span id="stepsv"></span></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>3 · Train</h2>
+    <div class="row"><button class="btn" id="go">Train</button><span class="meta" id="status" aria-live="polite"></span></div>
+    <div class="bar"><i id="prog"></i></div>
+    <div class="samples" id="samples" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="result" hidden>
+    <h2>4 · Your model</h2>
+    <label for="out" style="position:absolute;left:-9999px">Trained model text</label>
+    <textarea id="out" readonly></textarea>
+    <div class="meta" id="ometa"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="play">Open in player</button>
+      <button class="btn ghost" id="copy">Copy</button>
+      <button class="btn ghost" id="dl">Download .txt</button>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { postLength } from './runtime.js';
+const $ = id => document.getElementById(id);
+let size = 'thread', worker = null, model = '';
+
+const updData = () => {
+  const t = $('data').value, lines = t.split('\n').filter(Boolean).length;
+  $('dmeta').textContent = t ? `${t.length.toLocaleString()} characters · ${lines.toLocaleString()} lines · ${new Set(t).size} different symbols` : 'no text yet';
+};
+$('data').oninput = updData;
+$('ex').onclick = async () => { $('data').value = await (await fetch('./examples/names.txt')).text(); updData(); };
+$('file').onchange = async e => { const f = e.target.files[0]; if (f) { $('data').value = await f.text(); updData(); } e.target.value = ''; };
+$('sizes').onclick = e => { const b = e.target.closest('button'); if (!b) return; size = b.dataset.s;
+  [...$('sizes').children].forEach(x => x.setAttribute('aria-pressed', x === b)); };
+const updSteps = () => $('stepsv').textContent = `${(+$('steps').value).toLocaleString()} steps per phase`;
+$('steps').oninput = updSteps; updSteps();
+
+$('go').onclick = () => {
+  if (worker) { worker.terminate(); worker = null; $('go').textContent = 'Train'; $('status').textContent = 'stopped'; return; }
+  const text = $('data').value;
+  if (text.trim().length < 300) { $('status').textContent = 'paste at least a few hundred characters first'; return; }
+  worker = new Worker('./trainer.js', { type: 'module' });
+  const t0 = performance.now(); let val = 0;
+  $('go').textContent = 'Stop'; $('samples').innerHTML = ''; $('result').hidden = true;
+  worker.onmessage = ({ data: d }) => {
+    if (d.type === 'progress') {
+      if (d.val) val = d.val;
+      $('prog').style.width = `${100 * d.step / d.total}%`;
+      $('status').textContent = `${d.phase === 'float' ? 'learning' : 'squeezing to 27 levels'} · loss ${d.loss.toFixed(2)}${val ? ` · unseen text ${val.toFixed(2)}` : ''} · ${((performance.now() - t0) / 1000).toFixed(0)}s`;
+      if (d.samples) $('samples').innerHTML = d.samples.filter(Boolean).map(s => `<span>${s.replace(/</g, '&lt;')}</span>`).join('');
+    } else if (d.type === 'done') {
+      model = d.model; worker.terminate(); worker = null;
+      $('go').textContent = 'Train again'; $('prog').style.width = '100%';
+      $('status').textContent = `done in ${((performance.now() - t0) / 1000).toFixed(1)}s`;
+      const len = postLength(model);
+      $('out').value = model; $('result').hidden = false;
+      $('ometa').textContent = `${len.toLocaleString()} characters · ${len <= 280 ? 'fits in one post' : len <= 25000 ? `a long post (or a thread of ${Math.ceil(len / 280)} posts)` : 'too long for one X post'}`;
+    } else {
+      worker.terminate(); worker = null; $('go').textContent = 'Train'; $('status').textContent = d.message;
+    }
+  };
+  worker.postMessage({ text, opts: { size, steps: +$('steps').value } });
+};
+$('copy').onclick = async () => { await navigator.clipboard.writeText(model); $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1500); };
+$('dl').onclick = () => { const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([model], { type: 'text/plain' })); a.download = 'my-post-model.txt'; a.click(); };
+$('play').onclick = () => {
+  try { localStorage.setItem('postai:custom', model); location.href = './index.html?m=custom'; }
+  catch { $('ometa').textContent = 'could not hand the model to the player (storage blocked): use Download, then Open .txt there'; }
+};
+</script>
+</body>
+</html>
