@@ -85,6 +85,8 @@
 import { parse, classify, deskew, sample, generate, gaussian, postLength } from './runtime.js';
 
 const $ = id => document.getElementById(id);
+// models are pasted from strangers' posts: escape anything from a model before it goes into innerHTML
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const ta = $('w'), stage = $('stage');
 const KIND = { cnn: 'Classifier', lm: 'Generator', gen: 'Image generator' };
 let model = null, mountedKey = '';
@@ -132,7 +134,7 @@ function mountCnn() {
     <div class="row" style="margin-top:10px"><button class="btn" id="clear">Clear</button></div></div>
     <div><div class="guess" id="guess"></div><div class="bars" id="bars"></div></div></div>`;
   const pad = $('pad'), ctx = pad.getContext('2d', { willReadFrequently: true });
-  $('bars').innerHTML = model.labels.map(l => `<div class="bar"><span>${l}</span><i></i></div>`).join('');
+  $('bars').innerHTML = model.labels.map(l => `<div class="bar"><span>${esc(l)}</span><i></i></div>`).join('');
   const reset = () => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 280, 280); ink = null; run(); };
   if (ink) ctx.putImageData(ink, 0, 0); else reset();
   let last = null;
@@ -194,7 +196,7 @@ function mountLm() {
     const temp = +$('temp').value;
     if (!abc) {
       $('out').innerHTML = `<div class="names">${Array.from({ length: 24 }, () => sample(model, temp, 40))
-        .filter(Boolean).map(n => `<span>${n[0].toUpperCase() + n.slice(1)}</span>`).join('')}</div>`;
+        .filter(Boolean).map(n => `<span>${esc(n[0].toUpperCase() + n.slice(1))}</span>`).join('')}</div>`;
       return;
     }
     // A small model sometimes ends a tune after a bar or two: resample until there are 40+ notes.
@@ -209,7 +211,7 @@ function mountLm() {
     if (!head.some(h => h.startsWith('K:'))) head.push('K:G');
     const k = head.findIndex(h => h.startsWith('K:')); head.push(head.splice(k, 1)[0]);   // K: must be last
     const tune = ['X:1', 'T:Written by a post', ...head, ...lines.filter(l => !/^[A-Za-z]:/.test(l))].join('\n');
-    $('out').innerHTML = `<div class="score" id="score"></div><pre>${tune.replace(/</g, '&lt;')}</pre>`;
+    $('out').innerHTML = `<div class="score" id="score"></div><pre>${esc(tune)}</pre>`;
     if (!window.ABCJS) { $('score').textContent = 'Sheet music needs abcjs, which did not load.'; return; }
     visual = ABCJS.renderAbc('score', tune, { responsive: 'resize' })[0];
     if (synth) synth.stop();
@@ -236,7 +238,7 @@ function mountLm() {
 function mountGen() {
   let label = 0;
   stage.innerHTML = `<div class="row"><div class="pick" id="pick">${model.labels.map((l, i) =>
-      `<button aria-pressed="${i === 0}" data-i="${i}" aria-label="draw ${l}">${l}</button>`).join('')}</div></div>
+      `<button aria-pressed="${i === 0}" data-i="${i}" aria-label="draw ${esc(l)}">${esc(l)}</button>`).join('')}</div></div>
     <div class="row"><button class="btn" id="again">Draw 8 more</button>
     <label>variety <input type="range" id="var" min="0.2" max="1.6" step="0.1" value="0.7"></label></div>
     <div class="grid" id="grid">${'<canvas width="28" height="28"></canvas>'.repeat(8)}</div>`;
